@@ -1,0 +1,28 @@
+title: Registry Run Key Persistence Set
+id: c8a2e5d1-6b40-4f72-8d19-3a7c1e9b0d04
+status: experimental
+description: |
+    Detects a value being written to a Run / RunOnce registry key, a common
+    autostart persistence technique where the referenced program runs at logon.
+    Draft rule for the SOC Detection Blind Spot Identification FYP lab; depends
+    on Sysmon Event ID 13 (Registry Value Set).
+references:
+    - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
+    - https://attack.mitre.org/techniques/T1547/001/
+author: FYP Bobb
+date: 2026-12-06
+logsource:
+    product: windows
+    category: registry_set
+detection:
+    selection:
+        TargetObject|contains:
+            - '\Software\Microsoft\Windows\CurrentVersion\Run\'
+            - '\Software\Microsoft\Windows\CurrentVersion\RunOnce\'
+    condition: selection
+falsepositives:
+    - Legitimate software registering itself to start at logon.
+level: medium
+tags:
+    - attack.persistence
+    - attack.t1547.001

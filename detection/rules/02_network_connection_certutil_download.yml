@@ -1,0 +1,27 @@
+title: Certutil Initiated Outbound Network Connection
+id: 7d4e0a92-5c38-4b6a-9f21-2e8b1c4d7a02
+status: experimental
+description: |
+    Detects an outbound network connection initiated by certutil.exe, a
+    living-off-the-land binary attackers abuse to download remote payloads.
+    Draft rule for the SOC Detection Blind Spot Identification FYP lab; depends
+    on Sysmon Event ID 3 (Network Connection).
+references:
+    - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
+    - https://attack.mitre.org/techniques/T1105/
+author: FYP Bobb
+date: 2026-12-06
+logsource:
+    product: windows
+    category: network_connection
+detection:
+    selection:
+        Image|endswith: '\certutil.exe'
+        Initiated: 'true'
+    condition: selection
+falsepositives:
+    - Certificate management tasks that legitimately reach a remote endpoint.
+level: high
+tags:
+    - attack.command-and-control
+    - attack.t1105

@@ -1,0 +1,32 @@
+title: Remote Thread Created In Another Process
+id: e5d9b740-2c13-4a68-9f03-6b1e8c2d7a05
+status: experimental
+description: |
+    Detects a process creating a thread inside a different target process, a
+    primitive used by process-injection techniques to run code in another
+    process's address space. Draft rule for the SOC Detection Blind Spot
+    Identification FYP lab; depends on Sysmon Event ID 8 (CreateRemoteThread).
+references:
+    - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
+    - https://attack.mitre.org/techniques/T1055/
+author: FYP Bobb
+date: 2026-12-06
+logsource:
+    product: windows
+    category: create_remote_thread
+detection:
+    selection:
+        SourceImage|endswith:
+            - '\powershell.exe'
+            - '\pwsh.exe'
+            - '\rundll32.exe'
+            - '\mshta.exe'
+            - '\wscript.exe'
+            - '\cscript.exe'
+    condition: selection
+falsepositives:
+    - Some legitimate software and debuggers create remote threads; baseline before alerting.
+level: high
+tags:
+    - attack.defense-evasion
+    - attack.t1055

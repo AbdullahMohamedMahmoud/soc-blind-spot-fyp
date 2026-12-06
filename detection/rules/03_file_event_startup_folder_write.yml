@@ -1,0 +1,26 @@
+title: File Written To Startup Folder
+id: b1c6f3a0-8e27-4d59-93ab-5f2d0c7e1a03
+status: experimental
+description: |
+    Detects a file being created in the Windows Startup folder, a common
+    persistence technique where any file placed there runs at user logon.
+    Draft rule for the SOC Detection Blind Spot Identification FYP lab; depends
+    on Sysmon Event ID 11 (File Create).
+references:
+    - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
+    - https://attack.mitre.org/techniques/T1547/001/
+author: FYP Bobb
+date: 2026-12-06
+logsource:
+    product: windows
+    category: file_event
+detection:
+    selection:
+        TargetFilename|contains: '\Microsoft\Windows\Start Menu\Programs\Startup\'
+    condition: selection
+falsepositives:
+    - Legitimate installers that place a shortcut in the Startup folder.
+level: medium
+tags:
+    - attack.persistence
+    - attack.t1547.001
