@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+
+# Environment / secrets — never commit these
+.env
+*.key
+*.pem
+credentials*
+secrets*
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs, data dumps, lab output
+*.log
+/data/raw/
+/scratch/
