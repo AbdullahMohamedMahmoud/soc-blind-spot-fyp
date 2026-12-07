@@ -28,5 +28,4 @@ falsepositives:
     - Some legitimate software and debuggers create remote threads; baseline before alerting.
 level: high
 tags:
-    - attack.defense-evasion
     - attack.t1055

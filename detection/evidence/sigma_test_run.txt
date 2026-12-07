@@ -1,0 +1,31 @@
+SOC Detection Blind Spot Identification - FYP
+Sigma rule test evidence
+Generated: 2026-12-08T02:01:35.0453461+08:00
+
+## sigma-cli version
+Usage: sigma [OPTIONS] COMMAND [ARGS]...
+Try 'sigma --help' for help.
+System.Management.Automation.RemoteException
+Error: No such option '--version'.
+
+## Command: sigma check detection/rules
+Parsing Sigma rules
+Checking Sigma rules
+
+=== Summary ===
+Found 0 errors, 0 condition errors and 0 issues.
+No rule errors found.
+No condition errors found.
+No validation issues found.
+
+## Command: sigma convert -t splunk --without-pipeline detection/rules
+Parsing Sigma rules
+(Image IN ("*\\powershell.exe", "*\\pwsh.exe")) (CommandLine IN ("*-EncodedCommand*", "*-enc *", "* -e *"))
+
+Image="*\\certutil.exe" Initiated="true"
+
+TargetFilename="*\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\*"
+
+TargetObject IN ("*\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\*", "*\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce\\*")
+
+SourceImage IN ("*\\powershell.exe", "*\\pwsh.exe", "*\\rundll32.exe", "*\\mshta.exe", "*\\wscript.exe", "*\\cscript.exe")
