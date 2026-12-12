@@ -1,172 +1,154 @@
-# Chapter 1 — Introduction
+# Chapter 1: Introduction
 
-> **Draft for student review and supervisor approval. Nothing here is final.**
-> Project: *A Resilient Security Monitoring System for Identifying Detection Blind
-> Spots in SOC Infrastructure* (short name: SOC Detection Blind Spot Identification).
-> Module CT052-3-3, Asia Pacific University. Supervisor: Ts Umapathy Eaganathan.
-> SDG 9 — Industry, Innovation and Infrastructure.
-> Sources: `docs/FYP_BRIEF.md`, `docs/proposal/PROPOSAL_DRAFT_v1.md`,
-> `docs/proposal/SCOPE_AND_PLAN.md`, `docs/research/ORIGINALITY_AND_PRIOR_WORK.md`.
 
----
+## 1.1 Introduction
 
-## 1.1 Background
+Modern enterprises rely on Security Operations Centers (SOCs) as the central nervous system of their cyber defense posture, coordinating continuous threat monitoring, incident triage, and response across heterogeneous information technology environments (Vielberth et al., 2020). At the technical core of a SOC sits a Security Information and Event Management (SIEM) platform, which ingests, normalizes, and correlates high-volume telemetry from operating systems, endpoint auditing frameworks, and network services to transform raw log streams into actionable security alerts (Kent & Souppaya, 2006; Vielberth et al., 2020). Consequently, the operational effectiveness of any SOC is fundamentally bounded by the completeness, timeliness, and structural fidelity of its underlying telemetry pipeline. Even well-engineered correlation rules and adversary detection frameworks cannot identify hostile activity if the evidential log events required to trigger those detections fail to arrive, lose critical attributes during parsing, or experience prolonged ingestion lag (Skopik et al., 2022).
 
-A Security Operations Center (SOC) is the part of an organisation that watches its
-computers, servers and network devices to catch cyberattacks. Analysts in a SOC do
-not watch the machines directly. Instead, the machines send records of what they are
-doing — these records are called logs, or more generally *telemetry*. Examples are a
-record of a program starting on a Windows computer, a user logging in, or a network
-connection being made.
+Despite substantial investment in SIEM deployments and detection engineering, organizations remain vulnerable to silent detection blind spots—operational conditions in which monitoring infrastructure appears healthy and displays "green" status indicators while failing to observe or alert on targeted malicious behavior (Skopik et al., 2022). Such blind spots emerge through both benign operational drift—including operating system updates, agent misconfigurations, schema parser changes, and pipeline congestion—and adversarial actions that impair host logging without severing agent connectivity, eroding MITRE ATT&CK-aligned defensive visibility (Al-Sada et al., 2024; Skopik et al., 2022). Because analysts already contend with severe alert fatigue driven by overwhelming volumes of false-positive notifications (Alahmadi et al., 2022), the silent absence of alerts is routinely misinterpreted as the absence of threats. In reality, unmonitored telemetry degradation creates a false sense of security that extends adversary dwell time and undermines incident response readiness.
 
-These logs are collected by a central system. In this project that system is **Wazuh**,
-an open-source Security Information and Event Management (SIEM) tool. A SIEM gathers
-telemetry from many endpoints, stores it, and runs **detection rules** over it. A
-detection rule is a saved condition: when certain events appear in the logs, the rule
-fires and raises an alert for an analyst to investigate.
+Addressing silent telemetry failures directly supports the United Nations Sustainable Development Goal 9 (SDG 9): *Industry, Innovation and Infrastructure*, which calls upon organizations and institutions to build resilient infrastructure, promote inclusive and sustainable industrialization, and foster innovation (United Nations General Assembly, 2015). Digital services, industrial control networks, and enterprise computing platforms constitute foundational infrastructure upon which modern economic and institutional continuity depends. In alignment with the formal title of this study—*A Resilient Security Monitoring System for Identifying Detection Blind Spots in SOC Infrastructure*—the concept of a *resilient* monitoring capability directly reinforces cyber-physical and digital *infrastructure* by ensuring that security visibility systems can detect, quantify, and verify recovery from their own telemetry impairments rather than failing silently. By advancing automated assurance over SOC detection pipelines through an open-source, reproducible framework, this project contributes practical methodological innovation toward trustworthy security infrastructure. The following section examines the technical limitations of existing SIEM health monitoring approaches and establishes the analytical problem background driving this investigation.
 
-The important point for this project is that detection depends completely on the
-telemetry. A rule can only catch an attack if the logs it needs are actually arriving.
-If the right logs stop coming in, the rule keeps existing in the system but quietly
-stops catching anything. The SIEM may still show the endpoint as "online", so the
-analyst assumes everything is being monitored, when in fact part of the monitoring has
-gone dead. A SOC can therefore *look* healthy while its real ability to detect certain
-attacks has silently degraded.
+## 1.2 Problem Background
 
-The central question this project addresses is: *how can a SOC know it is missing
-attacks it does not even know it is missing?*
+Existing SIEM health monitoring technologies—predominantly built around binary agent heartbeats, service-up liveness probes, static event-volume thresholds, and periodic manual rule audits—consistently underperform in real-world SOC environments characterized by dynamic workloads, multi-stage ingestion pipelines, and adversarial pressure (Kent & Souppaya, 2006; Skopik et al., 2022; Vielberth et al., 2020). Rather than validating end-to-end detection assurance, operational health monitors overwhelmingly measure transport connectivity or daemon availability, leaving a structural visibility gap between infrastructure liveness and actual threat-detection capability. A critical synthesis of peer-reviewed security operations literature reveals five interrelated technical deficiencies that define the problem addressed by this project.
 
-## 1.2 Problem Statement
+First, SOC environments suffer from **silent blindness while endpoints appear online**. Log management pipelines span multiple decoupled stages—from host event generation through agent collection and transport—meaning endpoint agents can maintain active network connections to SIEM managers and report healthy heartbeat telemetry even after specific local log sources stop emitting security-relevant events (Kent & Souppaya, 2006; Skopik et al., 2022). In contemporary enterprise and Wazuh-monitored deployments, an endpoint agent may continue transmitting routine host status records while critical endpoint telemetry channels such as Windows Sysmon, Windows Security Event ID 4688 process-creation auditing, or Linux `auditd` subsystems become misconfigured, throttled, or stopped, directly impairing host-level visibility (Vielberth et al., 2020; Winkler & Sharma, 2025). Because transport-level connectivity remains intact, conventional agent-health dashboards continue presenting the endpoint as active and compliant, concealing critical coverage gaps from analysts.
 
-Five specific problems motivate this project.
+Second, telemetry degradation produces **silent detection-rule failure**. Detection rules do not operate on abstract host availability; in platforms such as Wazuh, empirical evaluations show that rule efficacy depends directly on the native endpoint logging capabilities and event sources configured on monitored hosts (Winkler & Sharma, 2025), alongside intact log parsing and normalization pipelines that extract structured attributes such as process command lines, parent-child execution chains, or authentication fields (Kent & Souppaya, 2006). When an upstream logging policy changes, a parser breaks, or critical fields are stripped prior to indexing, dependent detection rules cease matching incoming records without emitting operational faults, creating silent monitoring blind spots (Skopik et al., 2022). Compounding this fragility, empirical analysis of signature-based detection rulesets demonstrates that continuous rule evolution, tuning, and alert suppression can quietly erode effective detection coverage over time while leaving active rule inventories appearing formally enabled (Vermeer et al., 2022).
 
-First, **a SOC can look healthy while it is actually blind.** An endpoint stays shown
-as "online" in the SIEM, but specific security logs stop arriving. The analyst assumes
-monitoring is working when it no longer is.
+Third, **heartbeat checks and static volume thresholds are structurally inadequate against complex telemetry faults and adversarial evasion**. Simple binary liveness probes and fixed event-count bounds fail to capture partial field loss, delayed delivery caused by ingestion pipeline lag, or gradual telemetry decay across normal diurnal fluctuations in enterprise computing activity, leaving cross-layer visibility blind spots and incomplete lower-tier telemetry undetected (Skopik et al., 2022). Moreover, adversaries can target host telemetry through MITRE ATT&CK Defense Evasion techniques such as *Impair Defenses* (`T1562`) and *Indicator Removal* (`T1070`), as well as the Impact technique *Service Stop* (`T1489`), selectively suppressing or halting host logging while preserving routine system operation; accurately tracking which ATT&CK techniques remain observable demands structured telemetry-to-technique defensive coverage mapping (Al-Sada et al., 2024). Conversely, tightening static thresholds to capture subtle volume drops generates excessive nuisance alerts during legitimate operational workload shifts such as weekends, maintenance windows, or seasonal traffic declines, exacerbating analyst alarm fatigue in SOC teams where empirical studies document overwhelming false-positive burdens (Alahmadi et al., 2022; Vielberth et al., 2020). While academic log anomaly detection research has explored deep sequential neural models such as DeepLog (Du et al., 2017), empirical benchmark evaluations demonstrate that deep-learning log anomaly detectors incur substantial computational overhead and exhibit pronounced sensitivity to training-data contamination, window-grouping choices, 1–5% log noise, and severe class imbalance (Le & Zhang, 2022). This tension highlights the need for a hybrid paradigm pairing deterministic checks for hard structural faults with lightweight unsupervised tabular anomaly detection—such as Isolation Forest (Liu et al., 2008, 2012)—operating on diurnal, scale-invariant telemetry features.
 
-Second, **detection rules fail silently when their telemetry is missing.** A rule that
-needs process-execution events keeps existing, but once those events stop arriving the
-rule stops catching anything. Nothing tells the SOC that the rule has gone dead.
+Fourth, current operational monitors exhibit an **absence of rule-dependency and asset-aware risk visibility**. When a conventional SIEM health tool flags an ingestion anomaly or disconnected forwarder, it typically reports generic hostnames, agent identifiers, or raw event-rate drops rather than mapping that telemetry fault to the exact detection rules and MITRE ATT&CK techniques rendered ineffective (Al-Sada et al., 2024; Skopik et al., 2022). Furthermore, existing status monitors rarely contextualize blind spots by asset criticality, rule severity, or tactic impact, forcing SOC engineers to triage health warnings without clear operational prioritization (Vielberth et al., 2020). A brief logging outage on a low-priority test workstation carries vastly different organizational risk than silent command-line field loss affecting privilege-escalation detection on a domain controller or core server.
 
-Third, **existing checks tend to catch only a fully disconnected agent, not partial
-decay.** An agent can stay connected while one log channel, or one required field
-inside the events, quietly drops out. Gradual decline is missed until an attack has
-already gone undetected.
+Fifth, SOC engineering workflows suffer from a **lack of deterministic post-remediation recovery verification**. After administrators restart a logging service, repair an agent policy, or correct an ingestion parser, routine operational practice commonly assumes restoration solely from the resumption of raw log volume. However, empirical testing of Wazuh detection pipelines using structured adversary emulation demonstrates that verifying actual end-to-end rule triggering requires deliberate active validation across the logging and correlation stack rather than passive inference from resumed raw event counts (Winkler & Sharma, 2025). Without reproducible, benign validation testing, latent parser errors or subtle audit-policy mismatches can persist even after an incident ticket is closed.
 
-Fourth, **the SOC cannot easily see which detections a gap actually breaks, or how
-risky that is.** A missing log source might affect one low-value rule, or many critical
-ones. Without mapping each gap to the rules it impairs and to the value of the affected
-asset, teams cannot judge which gaps to fix first.
-
-Fifth, **after a fix, there is no easy proof that detection truly recovered.** Restoring
-a log source is assumed to restore detection, but this is rarely checked against a
-known-good baseline.
+In summary, current SIEM health monitoring approaches fail to assure detection resilience because they verify agent connectivity rather than rule-level telemetry integrity, rely on brittle static thresholds vulnerable to both adversarial telemetry suppression and benign-shift false positives, omit dependency-driven risk prioritization, and lack deterministic recovery confirmation. Consequently, there is a clear research and engineering requirement for a lightweight, hybrid SOC detection blind-spot identification system that detects diverse telemetry failure modes, maps impairments to affected detection rules and MITRE ATT&CK coverage, prioritizes remediation through asset-aware risk scoring, and verifies end-to-end detection restoration using benign canary tests.
 
 ## 1.3 Project Aim
 
-To develop a resilient, hybrid SOC monitoring system that uses rule-based checks and
-machine learning to identify detection blind spots caused by missing or degraded
-security telemetry, determine which detection rules are affected, assess the risk, and
-validate recovery after a fix — in a controlled lab environment.
+To develop a resilient security monitoring system for identifying detection blind spots using a hybrid rule-based and unsupervised Isolation Forest telemetry analysis engine integrated with rule-dependency mapping, asset-aware risk scoring, and deterministic benign canary recovery validation to be employed in Wazuh-based SOC infrastructure.
 
-## 1.4 Project Objectives
+## 1.4 Objectives
 
-1. To investigate the causes of detection blind spots in SOC environments, including
-   full stoppage, partial field loss, delay, and gradual telemetry decline.
-2. To develop a hybrid system that detects missing and degraded security telemetry
-   using rule-based checks and a **machine learning model**, and identifies the
-   specific detection rules whose function is impaired.
-3. To design a risk-assessment method that scores each blind spot using the affected
-   rules and the value of the affected asset.
-4. To develop a validation step that checks, before and after remediation, whether
-   detection capability for the affected rules has actually recovered.
-5. To evaluate the accuracy and effectiveness of the system against controlled SOC
-   degradation scenarios, comparing rule-only versus hybrid machine-learning
-   performance in a simulated lab.
+To achieve the project aim systematically and enable objective empirical verification, this study establishes four measurable objectives:
 
-The machine learning element lives in Objective 2 (it is built as part of the system)
-and Objective 5 (it must be shown to beat the rule-only baseline, or it is not kept).
-The chosen algorithm is **Isolation Forest**, an unsupervised anomaly-detection method
-that suits "this telemetry looks abnormal" when there is little or no labelled data and
-is light to train in a lab. Its job is to flag gradual or abnormal decline — for
-example event volume slowly falling while the endpoint still reports as online — that
-the fixed rules miss. A caveat is kept honest throughout: event count on its own is not
-proof of failure, because workload, time of day and device role change it, so the
-features and baseline must be tested against benign variation that should *not* be
-flagged.
+1. **Blind-Spot Taxonomy and Rule-Dependency Mapping:** To define a structured taxonomy of four telemetry blind-spot classes—full stoppage, partial field loss, delayed delivery, and gradual decline—and construct an explicit rule-dependency model mapping bounded Wazuh agent telemetry, Windows Sysmon, Windows Security Event ID 4688, and Linux (`auditd` and `auth.log`) log sources and parsed fields to five to eight representative SOC detection rules and their corresponding MITRE ATT&CK techniques.
+2. **Hybrid Detection Engine and Impaired-Rule Identification:** To design and implement a hybrid blind-spot detection engine combining deterministic rule-based checks (for hard faults, channel stoppages, ingestion latency breaches, and configuration or parsed-field absence) with an unsupervised Isolation Forest model operating on diurnal, scale-invariant telemetry features (for gradual decay and multivariate drift), coupled with automated impaired-rule identification.
+3. **Asset-Aware Risk Scoring and Benign Canary Recovery Validation:** To formulate and implement a structured, asset-aware blind-spot risk-scoring rubric integrating impaired rule severity, MITRE ATT&CK tactic criticality, asset tier, and telemetry impairment ratio, alongside a deterministic before-and-after benign canary validation workflow confirming end-to-end detection recovery following remediation.
+4. **Controlled Empirical Evaluation and Comparative Benchmarking:** To empirically evaluate the proposed system in an isolated virtualized Wazuh SOC testbed by benchmarking the hybrid detection engine against a deterministic rule-only baseline across controlled fault-injection scenarios and benign operational workload shifts using Precision, Recall, F1-score, Benign-Shift False Positive Rate (targeting ≤ 5%), Mean Time to Detect (MTTD), impaired-rule identification exact-match rate (supported by rule-level Precision and Recall against ground-truth impaired rules), risk-rubric ranking and tier concordance against expert-defined priority orderings (%), and benign canary recovery validation pass rate (%).
 
-## 1.5 Project Scope
+## 1.5 Scope
 
-The scope is deliberately bounded so each part can be built and measured in one FYP
-cycle. The system is built and tested only in a **controlled lab**, never against real
-or external targets.
+Establishing explicit operational, technical, and methodological boundaries ensures that the SOC Detection Blind Spot Identification system remains scientifically rigorous, reproducible within a single-student Honours timeline, and protected against uncontrolled scope expansion. The scope of this project is defined across three dimensions: executed tasks, system and development constraints, and explicit inclusion versus exclusion criteria.
 
-**In scope:**
+### Detailed Tasks to Be Executed
 
-- **SIEM:** Wazuh only (manager plus agents). No other SIEM is targeted.
-- **Endpoints:** Windows telemetry via **Sysmon**, collected by the Wazuh agent, plus a
-  **small selected set of Linux logs** from one Linux endpoint to show the method is not
-  Windows-only. The exact Sysmon event IDs and Linux log files are fixed during lab
-  build, not invented in advance.
-- **Detection rules:** a small fixed set, planned at roughly **5–10 rules**, each tied to
-  a known telemetry source so that "this source is degraded → these specific rules are
-  impaired" can be shown and measured.
-- **Blind-spot types (four):** full stoppage, partial field loss, delayed delivery, and
-  gradual decline. Gradual decline is the case the machine learning layer targets.
-- **Machine learning:** **Isolation Forest** on telemetry features (such as event volume
-  per source over time, inter-arrival timing, and field-completeness ratios), kept only
-  if it measurably beats the rule-only baseline.
-- **Risk scoring:** a method combining which rules are impaired and the value of the
-  affected asset, against a rubric defined by the student (not claimed to be an industry
-  standard).
-- **Before/after validation:** a check that detection for the affected rules actually
-  recovers after a fix, compared to a known-good baseline.
+The project spans two sequential phases under the Asia Pacific University of Technology and Innovation (APU) Final Year Project (FYP) framework. During FYP Part 1 (`CT052-3-3`, Investigation Report), tasks encompass comprehensive literature investigation across SOC monitoring, telemetry blind spots, and anomaly detection; comparative evaluation of three existing monitoring systems; technical architecture and tooling assessment; ethics-approved requirements elicitation via practitioner questionnaires, interviews, and operational document analysis; and synthesis of formal functional and non-functional requirements. During FYP Part 2 (Implementation and Evaluation), tasks encompass formalizing the four-class blind-spot taxonomy and rule-dependency graph; provisioning an isolated virtualized Wazuh SOC laboratory; engineering archive-level telemetry ingestion and diurnal feature extraction; implementing the hybrid deterministic and Isolation Forest detection engine, impaired-rule mapper, asset-aware risk scorer, and benign canary recovery validator; executing controlled fault-injection and benign-shift benchmark experiments against a rule-only baseline; and documenting empirical findings in the final dissertation.
 
-**Out of scope:** not every operating system (no macOS, network appliances or
-cloud-native sources beyond the bounded set); not every SIEM (Wazuh only); not full
-MITRE ATT&CK coverage (ATT&CK is referenced only where evidence supports it for the
-small rule set); not detection of every possible unknown blind spot; not production
-deployment; and no offensive actions against real or external systems.
+### System and Development Constraints
 
-## 1.6 Significance and Target Audience
+Implementation and empirical testing are bounded by realistic academic laboratory constraints and strict ethical security safeguards:
 
-The significance of the project is that it addresses a gap that is easy to miss: a SOC
-that believes it is monitoring something it is no longer monitoring. By making silent
-telemetry loss visible, mapping it to the exact rules it breaks, and proving recovery
-after a fix, the system helps a security team trust that "green" really means monitored.
+- **Hardware and Virtualization Environment:** All prototype components and virtualized endpoints operate on a single-student host workstation provisioned with 16 GB of RAM utilizing Hyper-V or local virtual-machine isolation, imposing strict resource budgets that favor lightweight, computationally tractable algorithms over GPU-intensive deep neural networks.
+- **SIEM Platform and Archive-Level Telemetry Retention:** The prototype targets the open-source Wazuh 4.14.11 SIEM platform and reads from `wazuh-archives-*` indices under bounded log retention policies. Reading archive indices rather than alert-only indices is an essential architectural requirement enabling observation of raw, low-severity (Level-0) Windows Sysmon and operating system telemetry events prior to SIEM alert filtering.
+- **Sparse Telemetry Engineering Handling:** Security event channels that are naturally sparse under normal operations—most notably Windows Sysmon Event ID 8 (`CreateRemoteThread`)—are explicitly assigned to deterministic configuration auditing and benign canary validation rather than volumetric machine-learning anomaly detection, avoiding statistical instability and elevated false alarms on near-zero baseline counts.
+- **Authentic Partial Field Loss Evaluation:** Partial telemetry degradation is modeled authentically through controlled Windows Security Event ID 4688 command-line process auditing policy toggles and archive-level parsed-field presence verification, rather than synthetic post-hoc dataset corruption.
+- **Ethical and Safety Safeguards:** All testbed fault injections, workload shifts, and canary validations strictly employ benign, non-malicious telemetry emulation inside an isolated virtual network. The study involves zero live malware execution, zero offensive exploitation, and zero interaction with production, external, or unauthorized systems.
 
-The intended audiences are:
+### Explicit In-Scope vs. Out-of-Scope Boundaries
 
-- **SOC analysts and SOC managers**, who need to trust that an endpoint shown as healthy
-  is truly being watched.
-- **Detection engineers**, who build and maintain detection rules and need to know when
-  a rule has gone blind.
-- **Blue teams and internal security teams** in organisations running a SIEM such as
-  Wazuh.
-- **Managed security service providers (MSSPs)**, who monitor many clients and must be
-  able to prove coverage.
-- **Academic researchers and students** working on detection engineering and SOC
-  reliability.
+Table 1.1 summarizes the exact functional and architectural boundaries separating elements included within this study from elements deliberately excluded.
 
-## 1.7 SDG Alignment
+**Table 1.1:** *In-Scope ("What Will Be Done") vs. Out-of-Scope ("What Will Not Be Done") Boundaries*
 
-This project aligns with **United Nations Sustainable Development Goal 9 — Industry,
-Innovation and Infrastructure**, which concerns building resilient infrastructure.
+| Dimension | In-Scope (What Will Be Done) | Out-of-Scope (What Will Not Be Done) |
+| :--- | :--- | :--- |
+| **SIEM Platform** | Open-source Wazuh 4.14.11 SIEM reading `wazuh-archives-*` indices under bounded retention. | Commercial or alternative SIEM platforms (e.g., Splunk, Microsoft Sentinel, IBM QRadar, Elastic SIEM). |
+| **Monitored Endpoints & Telemetry** | Bounded Windows endpoints (Sysmon and Windows Security Event ID 4688) and compact Linux endpoints (`auditd` and `auth.log`). | macOS endpoints, cloud SaaS/IaaS control-plane logs, and physical network security appliances (firewalls, hardware IDS/IPS sensors). |
+| **Detection Coverage & Mapping** | Explicit dependency mapping for five to eight representative SOC detection rules linked to specific log channels, parsed fields, and MITRE ATT&CK techniques. | Claims of comprehensive or enterprise-wide MITRE ATT&CK matrix coverage across hundreds of rules. |
+| **Blind-Spot Detection & Scoring** | Four blind-spot classes (full stoppage, partial field loss, delayed delivery, gradual decline), hybrid deterministic + Isolation Forest detection, impaired-rule identification, and asset-aware risk scoring. | Heavy deep-learning sequential log models (e.g., LSTM/Transformer pipelines) and supervised multi-class attack-payload classifiers. |
+| **Recovery Verification** | Deterministic before-and-after benign canary validation confirming end-to-end rule triggering after manual remediation. | Automated Security Orchestration, Automation, and Response (SOAR) remediation or autonomous endpoint self-healing. |
+| **Deployment & Evaluation Context** | Controlled, isolated local virtualized testbed evaluating hybrid detection against a deterministic rule-only baseline under benign emulation. | Live production SOC deployment, real-world enterprise network testing, or adversarial red-team operations against external targets. |
+| **Domain Focus & Excluded Areas** | Focused strictly on SOC telemetry integrity, rule-dependency blind-spot identification, risk prioritization, and recovery validation. | Adjacent offensive, training, or generic engineering domains outside telemetry assurance, including phishing simulation, gamified Capture the Flag (CTF) training platforms, vulnerability scanning, malware analysis, and standalone API wrapper development. |
 
-A SOC is the security infrastructure of an organisation. A SOC with hidden blind spots
-is fragile infrastructure: it can fail without anyone noticing. Making that monitoring
-reliable — so that failures in detection are surfaced, understood and fixed — makes the
-infrastructure resilient. The SDG keyword is carried in the project title through the
-words "Resilient" and "Infrastructure", as APU requires.
+## 1.6 Potential Benefit
 
-## 1.8 Chapter Summary
+By bridging the operational disconnect between agent connectivity monitoring and rule-level detection assurance, the proposed SOC Detection Blind Spot Identification system delivers concrete operational value alongside broader organizational and academic contributions.
 
-This chapter introduced the problem that a SOC depends entirely on its telemetry to
-detect attacks, and that this telemetry can quietly fail while the SOC still appears
-healthy. It set out five problem statements covering silent blindness, silent rule
-failure, partial decay, unassessed impact, and unverified recovery. From these it stated
-the project aim, five objectives (including a machine learning objective using Isolation
-Forest), and a deliberately bounded scope built on Wazuh in a controlled lab. It
-described who benefits from the work and how the project aligns with SDG 9. The next
-chapter reviews the existing concepts, tools and research relevant to this problem and
-sets out the research gap this project targets.
+### 1.6.1 Tangible Benefits
+
+- **Reduced MTTD for Silent Failures:** Automated telemetry monitoring across full stoppage, partial field loss, delayed delivery, and gradual decline accelerates identification of coverage gaps that would otherwise persist unnoticed until an incident investigation or periodic audit.
+- **Controlled False-Positive Overhead:** Combining deterministic checks with an unsupervised Isolation Forest model conditioned on diurnal, scale-invariant features—and targeting a Benign-Shift False Positive Rate of ≤ 5%—minimizes nuisance health alerts during normal operational fluctuations, protecting analyst capacity (Alahmadi et al., 2022).
+- **Risk-Prioritized Remediation Queues:** Quantified, asset-aware blind-spot risk scores integrating rule severity, MITRE ATT&CK tactic criticality, asset tier, and impairment ratio provide SOC teams with an objective triage order for engineering repairs.
+- **Deterministic Post-Remediation Verification:** Before-and-after benign canary validation supplies reproducible empirical proof that repaired log channels and parsers restore actual end-to-end SIEM rule execution rather than merely resuming raw event flow.
+- **Reproducible Open-Source Prototype and Benchmark:** The Wazuh 4.14.11 implementation and controlled evaluation methodology yield a verifiable reference artifact suitable for replication in constrained academic and small-to-medium SOC environments.
+
+### 1.6.2 Intangible Benefits
+
+- **Restored Trust in SOC Health Dashboards:** Replacing opaque "green" heartbeat assumptions with verifiable rule-dependency health metrics strengthens operational confidence in monitoring telemetry among analysts and security leadership.
+- **Enhanced Auditability and Governance Posture:** Explicit traceability connecting log channels, parsed fields, detection rules, MITRE ATT&CK techniques, and canary recovery outcomes establishes stronger evidentiary assurance for internal audits and regulatory compliance reviews.
+- **Reduced Analyst Cognitive Strain:** Eliminating ambiguity over whether alert silence indicates genuine security calm or unseen pipeline failure improves situational awareness and supports more focused threat triage (Vielberth et al., 2020).
+- **Contribution to Resilient Digital Infrastructure (UN SDG 9):** Demonstrating accessible, resilient security monitoring design aligns academic cybersecurity innovation with broader institutional goals for dependable digital infrastructure (United Nations General Assembly, 2015).
+
+### 1.6.3 Target Users
+
+- **Tier-1 and Tier-2 SOC Analysts and SOC Managers:** Primary operational consumers who require rapid visibility into active detection blind spots, affected MITRE ATT&CK coverage, and prioritized risk levels during shift handovers and operational oversight.
+- **Detection Engineers and SIEM Administrators:** Technical practitioners responsible for maintaining Wazuh ingestion pipelines, Sysmon and `auditd` collection policies, parser integrity, and deterministic post-remediation recovery verification.
+- **Internal Blue Teams Operating Open-Source SIEM Pipelines:** Resource-constrained organizational defense teams seeking lightweight, zero-licensing telemetry assurance capabilities without enterprise SOAR overhead.
+- **Managed Security Service Providers (MSSPs) *(Prospective Secondary Beneficiaries)*:** Multi-tenant monitoring providers whose operational pipelines could adapt this single-tenant prototype architecture in future extensions to deliver auditable telemetry-integrity checks and deterministic recovery evidence in support of client service-level agreements.
+- **Academic Cybersecurity Researchers:** Scholars investigating SIEM reliability, hybrid anomaly detection under operational drift, and quantitative detection-engineering assurance.
+
+## 1.7 Overview of the Investigation Report
+
+In accordance with the 2026 APU and De Montfort University (DMU) Investigation Report (IR) guidelines, this report is organized into four cohesive chapters that establish the theoretical, empirical, and architectural foundations for FYP Part 2 execution:
+
+- **Chapter 1: Introduction** frames the cybersecurity domain context and UN SDG 9 alignment, analyzes the technical limitations of prevailing SIEM health monitoring methods in the problem background, defines the single-sentence project aim and four measurable objectives, delineates project scope and laboratory constraints, details tangible and intangible benefits alongside target users, and presents the structured project plan.
+- **Chapter 2: Literature Review** comprises three analytical pillars: *Domain Research*, critically synthesizing at least three foundational theories, technologies, and algorithms spanning SOC telemetry architecture, detection blind-spot failure modes, MITRE ATT&CK mapping, and lightweight unsupervised anomaly detection; *Similar Systems and Works*, performing a structured comparative evaluation of three existing SIEM monitoring or telemetry-assurance tools to pinpoint unresolved capability gaps; and *Technical Research*, specifying and justifying the software stack, architectural components, and bounded hardware requirements.
+- **Chapter 3: Methodology** presents and justifies the selected *System Development Methodology* tailored to iterative security-engineering development; establishes the ethics-approved *Data Gathering Design* integrating quantitative practitioner questionnaires (targeting a minimum of 30 respondents), structured or semi-structured interviews with a minimum of three cybersecurity practitioners, and structured document analysis of five authoritative operational and technical artifacts; and translates empirical insights into formal *Requirements Analysis* encompassing functional and non-functional specifications.
+- **Chapter 4: Conclusion** critically evaluates the fulfillment of FYP Part 1 (`CT052-3-3`) investigation objectives, summarizes validated system requirements and design trade-offs, and clearly articulates the remaining research, architectural, and empirical implementation gaps carried forward into FYP Part 2 prototype construction and benchmarking.
+
+## 1.8 Project Plan
+
+Execution of this investigation and its transition into FYP Part 2 follow the official APU `CT052-3-3` academic calendar coordinated under Project Manager Ts Umapathy Eaganathan. To uphold academic rigor, research governance, and schedule accountability, the plan enforces three mandatory project controls: (1) formal submission and approval of the APU Ethics Form prior to launching any human-subject data gathering (practitioner questionnaires and interviews); (2) completion of a minimum of three scheduled progress consultations with the assigned academic supervisor, each documented via signed consultation log sheets; and (3) continuous task synchronization against the detailed Appendix D Gantt Chart spanning FYP Part 1 investigation milestones through FYP Part 2 prototype validation and viva defense. Table 1.2 outlines the structured work-package schedule.
+
+**Table 1.2:** *FYP Part 1 (`CT052-3-3`) Investigation Schedule and FYP Part 2 Transition Roadmap*
+
+| Work Package | Target Schedule / Milestone | Key Activities and Governance Controls | Primary Deliverables |
+| :--- | :--- | :--- | :--- |
+| **WP1: Briefing & Topic Alignment** | 4 December 2026 *(1st Class)* | Module `CT052-3-3` briefing; alignment of formal 13-word title and UN SDG 9 framing; review of the 2026 APU/DMU Investigation Report guidelines and assessment rubric. | Approved topic scope; initial IR structural outline. |
+| **WP2: Problem Framing & Chapter 1** | 4–11 December 2026 *(2nd Class)* | Problem background analysis; single-sentence aim and four measurable objectives formulation; scope constraints; **1st Academic Supervisor Consultation (signed log sheet)**. | Complete Chapter 1 draft; Consultation Log #1. |
+| **WP3: Literature Review & Ethics Preparation** | Mid-December 2026 – 15 January 2027 *(3rd Class)* | Chapter 2 execution (Domain Research, comparative evaluation of 3 similar systems, Technical Research); questionnaire/interview instrument drafting; **early-January APU Ethics Form submission ahead of the 15 January 2027 verification checkpoint**. | Chapter 2 draft; submitted APU Ethics Form and instruments. |
+| **WP4: Methodology & Data Gathering** | Late January – February 2027 *(4th–5th Classes)* | Post-ethics-approval data gathering: practitioner questionnaires (n ≥ 30), interviews (n ≥ 3), and document analysis (5 authoritative artifacts); Chapter 3 Methodology consolidation; **2nd Academic Supervisor Consultation (signed log sheet)**. | Raw and anonymized empirical datasets; Chapter 3 draft; Consultation Log #2. |
+| **WP5: Requirements Synthesis & Conclusion** | March 2027 | Requirements Analysis translating empirical findings into functional/non-functional specs; Chapter 4 Conclusion articulating Part 2 gaps; **Appendix D Gantt Chart finalization**; **3rd Academic Supervisor Consultation (signed log sheet)**. | Requirements specification; Chapter 4 draft; Appendix D Gantt Chart; Consultation Log #3. |
+| **WP6: IR Quality Audit & Handover** | April 2027 | Full IR assembly; strict APA 7th citation verification; Turnitin similarity audit; final `CT052-3-3` IR submission and FYP Part 2 architectural handover. | Final submission-ready IR (`CT052-3-3`). |
+| **WP7: FYP Part 2 Build *(Preview)*** | May – June 2027 | Provision isolated Wazuh 4.14.11 testbed on 16 GB host; implement rule-dependency model, hybrid deterministic + Isolation Forest engine, asset-aware risk scorer, and benign canary validator. | Operational SOC Detection Blind Spot Identification prototype. |
+| **WP8: Evaluation, Thesis & Viva *(Preview)*** | Late June – July 2027 *(~21 Jul Submission; ~26 Jul Viva)* | Controlled fault-injection and benign-shift benchmarking vs. rule-only baseline; metric analysis; final dissertation submission (~21 July 2027) and physical viva defense (~26 July 2027). | Complete FYP Part 2 dissertation, benchmark datasets, and viva defense. |
+
+
+## References (Chapter 1 — APA 7th Edition)
+
+
+Alahmadi, B. A., Axon, L., & Martinovic, I. (2022). 99% false positives: A qualitative study of SOC analysts' perspectives on security alarms. In *31st USENIX Security Symposium (USENIX Security 22)* (pp. 2783–2800). USENIX Association. https://www.usenix.org/conference/usenixsecurity22/presentation/alahmadi
+
+Al-Sada, B., Sadighian, A., & Oligeri, G. (2024). MITRE ATT&CK: State of the art and way forward. *ACM Computing Surveys*, *57*(1), Article 12. https://doi.org/10.1145/3687300
+
+Du, M., Li, F., Zheng, G., & Srikumar, V. (2017). DeepLog: Anomaly detection and diagnosis from system logs through deep learning. In *Proceedings of the 2017 ACM SIGSAC Conference on Computer and Communications Security* (pp. 1285–1298). Association for Computing Machinery. https://doi.org/10.1145/3133956.3134015
+
+Kent, K., & Souppaya, M. (2006). *Guide to computer security log management* (NIST Special Publication 800-92). National Institute of Standards and Technology. https://doi.org/10.6028/NIST.SP.800-92
+
+Le, V.-H., & Zhang, H. (2022). Log-based anomaly detection with deep learning: How far are we? In *Proceedings of the 44th International Conference on Software Engineering* (pp. 1356–1367). Association for Computing Machinery. https://doi.org/10.1145/3510003.3510155
+
+Liu, F. T., Ting, K. M., & Zhou, Z.-H. (2008). Isolation forest. In *2008 Eighth IEEE International Conference on Data Mining* (pp. 413–422). IEEE. https://doi.org/10.1109/ICDM.2008.17
+
+Liu, F. T., Ting, K. M., & Zhou, Z.-H. (2012). Isolation-based anomaly detection. *ACM Transactions on Knowledge Discovery from Data*, *6*(1), Article 3. https://doi.org/10.1145/2133360.2133363
+
+Skopik, F., Landauer, M., & Wurzenberger, M. (2022). Blind spots of security monitoring in enterprise infrastructures: A survey. *IEEE Security & Privacy*, *20*(6), 18–26. https://doi.org/10.1109/MSEC.2021.3133764
+
+United Nations General Assembly. (2015). *Transforming our world: The 2030 Agenda for Sustainable Development* (A/RES/70/1). https://undocs.org/A/RES/70/1
+
+Vermeer, M., van Eeten, M., & Gañán, C. (2022). Ruling the rules: Quantifying the evolution of rulesets, alerts and incidents in network intrusion detection. In *Proceedings of the 2022 ACM on Asia Conference on Computer and Communications Security* (pp. 799–814). Association for Computing Machinery. https://doi.org/10.1145/3488932.3517412
+
+Vielberth, M., Böhm, F., Fichtinger, I., & Pernul, G. (2020). Security operations center: A systematic study and open challenges. *IEEE Access*, *8*, 227756–227779. https://doi.org/10.1109/ACCESS.2020.3045514
+
+Winkler, A. M., & Sharma, P. (2025). Proactive threat detection in enterprise systems using Wazuh: A MITRE ATT&CK evaluation. *Computers & Security*, *159*, Article 104702. https://doi.org/10.1016/j.cose.2025.104702
