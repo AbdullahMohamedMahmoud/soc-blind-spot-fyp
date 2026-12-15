@@ -1,55 +1,37 @@
-# Telemetry Dependency Map (Draft)
+# Telemetry Dependency Map (Locked 8-Rule Specification)
 
-> Core artefact of the **SOC Detection Blind Spot Identification** FYP.
-> It links each detection rule to the one Sysmon telemetry source it needs, so
-> the system can say: *"if this telemetry stops, these specific rules go blind."*
-> Status: **draft, not yet tested** (no rule engine installed). Date: 2026-12-06.
+This document links each of the **eight locked Wazuh detection rules (`100101` to `100108`)** in the **SOC Detection Blind Spot Identification** FYP to its exact operating system channel, Wazuh parent rule SID, required Event ID or log type, required parsed fields, MITRE ATT&CK technique, and safe local benign canary trigger.
 
-## How to read this
+## 1. How Telemetry Blind Spots Impair Specific Rules
 
-Each rule depends on exactly one Sysmon Event ID. Sysmon writes all of these
-events to a single Windows event channel, **`Microsoft-Windows-Sysmon/Operational`**,
-and the Wazuh agent forwards that channel to the Wazuh manager. A "blind spot"
-appears when a required Event ID stops arriving (full stoppage), arrives without
-a required field (partial field loss), arrives late (delay), or declines in
-volume (gradual decline). When that happens, the rule that depends on it can no
-longer fire — it is blind.
+A detection blind spot occurs when the Wazuh agent remains reported as `active` on the manager API (`:55000`), yet one of four failure modes disrupts the exact telemetry stream a rule depends on:
 
-## Rule → telemetry dependency table
+1. **Mode 1 (Full Stoppage):** A required local channel stops emitting events (for example `Sysmon64`, `auditd`, or `rsyslog` is stopped or cleared) while the Wazuh agent remains online.
+2. **Mode 2 (Partial Field Loss):** Events still arrive, but a required parsed field disappears (authentically tested by disabling Windows Security Event ID 4688 command-line logging via `ProcessCreationIncludeCmdLine_Enabled=0` on Rule `100106`, and excluding `EXECVE` records in Linux `auditd` on Rule `100107`).
+3. **Mode 3 (Delayed Delivery):** Endpoint events experience ingestion lag (`manager timestamp - source event time`) exceeding the operational latency threshold due to queue throttling or transport delay.
+4. **Mode 4 (Gradual Volume Decline):** Progressive over-broad exclusion misconfigurations in Sysmon XML or Linux `auditd`/`rsyslog` silently drop monitored categories over consecutive windows, verified by live canary alerts dropping to zero.
 
-| Rule file | Rule title | Needs Sysmon Event ID | Sysmon event name | Log source / channel | Key field(s) the rule reads | Blind spot if this telemetry stops |
-|---|---|---|---|---|---|---|
-| `rules/01_process_creation_encoded_powershell.yml` | Encoded PowerShell Command Execution | **1** | Process Creation | `Microsoft-Windows-Sysmon/Operational` (via Wazuh agent) | `Image`, `CommandLine` | Rule 01 goes blind: encoded-PowerShell execution is no longer detected. |
-| `rules/02_network_connection_certutil_download.yml` | Certutil Initiated Outbound Network Connection | **3** | Network Connection | `Microsoft-Windows-Sysmon/Operational` (via Wazuh agent) | `Image`, `Initiated` | Rule 02 goes blind: certutil download attempts are no longer detected. |
-| `rules/03_file_event_startup_folder_write.yml` | File Written To Startup Folder | **11** | File Create | `Microsoft-Windows-Sysmon/Operational` (via Wazuh agent) | `TargetFilename` | Rule 03 goes blind: Startup-folder persistence writes are no longer detected. |
-| `rules/04_registry_set_run_key_persistence.yml` | Registry Run Key Persistence Set | **13** | Registry Value Set | `Microsoft-Windows-Sysmon/Operational` (via Wazuh agent) | `TargetObject` | Rule 04 goes blind: Run-key persistence changes are no longer detected. |
-| `rules/05_create_remote_thread_injection.yml` | Remote Thread Created In Another Process | **8** | CreateRemoteThread | `Microsoft-Windows-Sysmon/Operational` (via Wazuh agent) | `SourceImage` | Rule 05 goes blind: process-injection remote threads are no longer detected. |
+## 2. Locked 8-Rule Telemetry Dependency Table
 
-## Field-level (partial) blind spots
+| Rule ID | OS and Log Channel | Wazuh Base SID | Event ID / Type | Required Parsed Fields | MITRE ATT&CK | Safe Benign Local Canary (Auto-Cleaned) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `100101` | Windows `Microsoft-Windows-Sysmon/Operational` | `61603` | Sysmon EID `1` (Process Creation) | `data.win.eventdata.image`, `data.win.eventdata.commandLine` | `T1059.001` | `powershell.exe -NoProfile -EncodedCommand <Base64("Write-Output FYP_CANARY_<UUID>")>` |
+| `100102` | Windows `Microsoft-Windows-Sysmon/Operational` | `61605` | Sysmon EID `3` (Network Connection) | `data.win.eventdata.image` (`certutil.exe`), `data.win.eventdata.initiated`, `data.win.eventdata.destinationIp` | `T1105` | Local `python -m http.server 18080 --bind 127.0.0.1` + `certutil -urlcache -f http://127.0.0.1:18080/canary_<UUID>.txt` (cleaned via `delete`). |
+| `100103` | Windows `Microsoft-Windows-Sysmon/Operational` | `61613` | Sysmon EID `11` (File Create) | `data.win.eventdata.targetFilename` (Startup folder path) | `T1547.001` | Create harmless `fyp_<UUID>.txt` inside Startup folder, immediately remove with `Remove-Item`. |
+| `100104` | Windows `Microsoft-Windows-Sysmon/Operational` | `61615` | Sysmon EID `13` (Registry Value Set) | `data.win.eventdata.targetObject` (`HKCU\...\Run`) | `T1547.001` | `reg add` temp `FYP_<UUID>` Run value (`cmd.exe /c exit 0`), immediately remove via `reg delete`. |
+| `100105` | Windows `Microsoft-Windows-Sysmon/Operational` | `61650` | Sysmon EID `22` (DNS Query) | `data.win.eventdata.queryName` (`.fyp-canary.invalid`), `data.win.eventdata.image` | `T1071.004` | `Resolve-DnsName -Name "c-<UUID>.fyp-canary.invalid" -Server 127.0.0.1` (RFC 2606 non-routable; replaces Defender-blocked EID 8). |
+| `100106` | Windows `Security` | `60103` | Security EID `4688` (Process Creation) | `data.win.eventdata.newProcessName` (`cmd.exe`), `data.win.eventdata.commandLine` | `T1059.003` | `cmd.exe /c echo FYP_4688_<UUID>` (primary Windows Mode 2 partial field-loss test rule). |
+| `100107` | Linux `/var/log/audit/audit.log` | `80700` | `auditd` `EXECVE` | `data.audit.key` (`fyp_exec`), `data.audit.exe`, `data.audit.execve.a0` | `T1059.004` | `/bin/echo FYP_AUDIT_<UUID>` (Linux Mode 1 and Mode 2 partial field-loss test rule). |
+| `100108` | Linux `/var/log/auth.log` | `5710` / `5712` | `sshd` Authentication | `decoder.name` (`sshd`), `data.srcip`, `data.dstuser` | `T1110.001` | `ssh -o BatchMode=yes -o ConnectTimeout=2 fyp_canary_<UUID>@127.0.0.1` (loopback only). |
 
-The map is not only about a whole Event ID stopping. A source can still send
-events while a **required field** is dropped by a misconfiguration. Because each
-rule above names the field(s) it reads, the system can also map a partial gap:
+## 3. Why Rule 100105 Was Upgraded From Sysmon EID 8 to EID 22
 
-- If Event ID 1 arrives but `CommandLine` is empty/stripped → Rule 01 is impaired
-  even though process-creation events still flow.
-- If Event ID 3 arrives but `Initiated` is missing → Rule 02 cannot tell inbound
-  from outbound and is impaired.
-- If Event ID 13 arrives but `TargetObject` is missing → Rule 04 cannot match the
-  Run-key path and is impaired.
+In early planning, Rule 05 targeted Sysmon Event ID 8 (`CreateRemoteThread`). Feasibility testing showed two problems with EID 8: (1) benign `CreateRemoteThread` events occur near zero times per day, making volumetric ML unstable, and (2) running live `CreateRemoteThread` canary code triggers Windows Defender and AMSI quarantine during lab testing or viva demos. Swapping `100105` to **Sysmon Event ID 22 (`DnsQuery`, Wazuh base SID `61650`)** over the RFC 2606 non-routable `.fyp-canary.invalid` domain keeps every canary 100% benign, repeatable, and Defender-safe while preserving strict one-Event-ID-to-one-rule clarity.
 
-This field-level view is what separates this project from a simple "agent is
-offline" check: a source can look alive and still leave a rule blind.
+## 4. Authentic Mode 2 Partial Field-Loss Mapping
 
-## Summary: one Event ID, one rule (by design)
+Rather than editing log files artificially after ingestion, Mode 2 partial field loss targets genuine OS-level field omission:
 
-| Sysmon Event ID | Rules impaired if it stops |
-|---|---|
-| 1 (Process Creation) | Rule 01 |
-| 3 (Network Connection) | Rule 02 |
-| 8 (CreateRemoteThread) | Rule 05 |
-| 11 (File Create) | Rule 03 |
-| 13 (Registry Value Set) | Rule 04 |
-
-Each rule deliberately depends on a **different** Event ID so the blind-spot
-story is one-to-one and easy to demonstrate in the lab.
+- **Windows (`100106`):** Disabling `ProcessCreationIncludeCmdLine_Enabled` removes `data.win.eventdata.commandLine` immediately from Security Event ID 4688 while EID 4688 records continue arriving. The telemetry health check detects `field_completeness_ratio` dropping to zero on `commandLine` and flags `100106` as impaired.
+- **Linux (`100107`):** Adding `auditctl -a exclude,always -F msgtype=EXECVE` strips `data.audit.execve.a*` arguments while `SYSCALL` audit events keep flowing. The telemetry health check flags `100107` as impaired.
+- **Recovery Evidence:** Firing the rule's benign canary under the active fault confirms `0` alerts in `wazuh-alerts-4.x-*`; reversing the fault and firing a fresh UUID canary confirms `>= 1` alert, logging verified recovery evidence.

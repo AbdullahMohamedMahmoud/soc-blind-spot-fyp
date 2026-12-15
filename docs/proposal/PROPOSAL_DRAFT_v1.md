@@ -1,152 +1,53 @@
-# FYP Proposal Draft v1 — SOC Detection Blind Spot Identification
+# FYP Proposal Submission Sheet (Synced Final Version)
 
-> Draft for FYPBank. All of this is editable. SDG keyword is built into the title
-> as APU requires. Objectives are written as solutions to the problem statements.
-> Status: **draft for your review and supervisor approval** — nothing is final.
+## Project Title
 
----
+A Resilient Security Monitoring System for Identifying Detection Blind Spots in SOC Infrastructure
 
-## Project Title (CHOSEN)
+- **Word Count:** 13 words (within APU 15-word maximum).
+- **Short Working Name:** SOC Detection Blind Spot Identification.
+- **SDG Alignment:** SDG 9: Industry, Innovation and Infrastructure (keywords "Resilient" and "Infrastructure" included in title).
 
-> **A Resilient Security Monitoring System for Identifying Detection Blind Spots in SOC Infrastructure**
+## FYPBank Description (Single Paragraph, Ready to Paste)
 
-(13 words. Chosen by the user on 2026-12-06.)
+Security Operations Centers (SOCs) depend on Security Information and Event Management (SIEM) platforms to collect endpoint logs and run detection rules that catch cyberattacks. However, a SOC can appear healthy while silently going blind when an endpoint stays online yet specific security logs stop arriving, drop required fields, arrive late, or decline gradually due to misconfigurations or attacker evasion. When this happens, detection rules remain enabled but quietly stop working, native agent heartbeats and fixed volume thresholds miss partial decay or create excessive false alarms during normal quiet periods, security teams cannot see which rules are impaired or how serious the risk is for critical assets, and administrators lack reliable recovery evidence after applying a fix. This project aims to develop a resilient Wazuh-based monitoring system, supported by a portable telemetry adapter, that combines deterministic telemetry health checks and Isolation Forest machine learning to identify detection blind spots, map impaired detection rules, score asset-based risk, and produce verified recovery evidence. Its five objectives are to classify blind-spot causes and map Windows and Linux telemetry dependencies to eight Wazuh detection rules, build the hybrid telemetry health checks and Isolation Forest engine to detect degraded logs and pinpoint impaired rules, design an asset-aware risk-scoring method validated against practitioner priority rankings, create safe before-and-after benign canary checks to confirm detection recovery, and evaluate the system in an isolated lab across three baselines (native heartbeats with fixed thresholds, telemetry health checks with seasonal statistics, and the hybrid Isolation Forest model) using precision, recall, F1-score, benign false-positive rate, detection latency, rule-mapping accuracy, and recovery pass rate. The potential target audience includes SOC analysts and managers who need trustworthy monitoring visibility, detection engineers and SIEM administrators who maintain logging pipelines, internal blue teams running open-source SIEMs, managed security service providers (MSSPs), and cybersecurity researchers studying SOC reliability.
 
-Short name / core idea kept: "SOC Detection Blind Spot Identification".
+## Keywords (6 Domain Keywords)
 
-<details><summary>Other options considered (not chosen)</summary>
+Security Operations Center (SOC), Detection Blind Spots, SIEM Telemetry Monitoring, Wazuh, Isolation Forest, Resilient Infrastructure
 
-- B (15 words): A Resilient Monitoring System for Identifying Security Detection Blind Spots to Strengthen SOC Infrastructure Reliability
-- C (12 words): Building Resilient SOC Infrastructure by Identifying Security Detection Blind Spots and Risks
-</details>
+## Problem Statements (5 Statements Aligned 1-to-1 With Objectives)
 
-### SDG keyword
-- SDG chosen: **SDG 9 — Industry, Innovation and Infrastructure.**
-- Keyword in title: **"Resilient" + "Infrastructure"** (SDG 9 is about resilient infrastructure).
-- Why it fits: a SOC is the security infrastructure of an organisation. A SOC with
-  blind spots is fragile infrastructure. Making it reliable = resilient infrastructure.
-
-> Your old working title "SOC Detection Blind Spot Identification" is kept as the
-> short name / core idea; these are the formal 12–15 word versions with the SDG word.
-
----
-
-## Problem Statements (3–5)
-
-1. **A SOC can look healthy while it is actually blind.** An endpoint stays "online"
-   in the SIEM, but specific security logs stop arriving, so the analyst assumes
-   monitoring works when it no longer does.
-
-2. **Detection rules fail silently when their telemetry is missing.** A rule that
-   needs process-execution events keeps "existing" but stops catching anything once
-   those events stop — and nothing tells the SOC the rule went dead.
-
-3. **Existing checks only catch a fully disconnected agent, not partial decay.** An
-   agent can stay connected while one log channel or one required field quietly drops,
-   and gradual decline is missed until an attack is already undetected.
-
-4. **The SOC cannot see which detections a gap actually breaks, or how risky it is.**
-   A missing log source may affect one low-value rule or many critical ones; without
-   mapping gaps to affected rules and asset value, teams cannot prioritise a fix.
-
-5. **After a fix, there is no easy proof that detection truly recovered.** Restoring a
-   log source is assumed to restore detection, but this is rarely validated against a
-   known-good baseline.
-
----
+1. **A SOC can appear healthy while it is actually blind.** An endpoint agent stays active and sends normal heartbeats to the SIEM, yet specific security log channels (such as Sysmon, Windows Security Event ID 4688, or Linux `auditd`) silently stop arriving.
+2. **Detection rules fail silently when their required telemetry goes missing or loses key fields.** Enabled rules keep appearing active in the SIEM while quietly stopping threat detection whenever upstream logging policies or parsers drop required fields.
+3. **Existing agent heartbeats and fixed volume thresholds miss partial and gradual telemetry decay or create excessive false alarms.** Simple liveness checks miss field loss, delivery delays, and slow volume erosion, while overly strict static thresholds flood analysts with false positives during normal quiet periods.
+4. **The SOC cannot easily see which detection rules a telemetry gap breaks, or how high the security risk is.** Standard SIEM health alerts report generic host status or raw volume drops rather than mapping blind spots to exact impaired detection rules, MITRE ATT&CK techniques, and asset criticality.
+5. **After a fix is applied, administrators lack reliable recovery evidence confirming that detection truly returned.** Teams commonly assume monitoring works again once raw logs resume, without safe before-and-after testing to confirm impaired rules fire again against baseline.
 
 ## Project Aim
 
-To develop a resilient, hybrid SOC monitoring system that uses rule-based checks and
-machine learning to identify detection blind spots caused by missing or degraded
-security telemetry, determine which detection rules are affected, assess the risk, and
-validate recovery after a fix — in a controlled lab environment.
+To develop a resilient Wazuh-based security monitoring system, supported by a portable telemetry adapter, that combines deterministic telemetry health checks and unsupervised Isolation Forest machine learning to identify detection blind spots, map impaired detection rules, score asset-based risk, and produce verified recovery evidence in SOC infrastructure.
 
----
+## Project Objectives (5 Measurable Objectives Solving PS 1 to PS 5)
 
-## Machine Learning in this project (required by preferred supervisor)
+| # | Measurable Objective | Solves PS |
+| :--- | :--- | :--- |
+| 1 | To investigate and categorize the main causes of SOC detection blind spots (full stoppage, partial field loss, delayed delivery, and gradual telemetry decline) and build a structured rule-dependency map linking Windows (Sysmon Event IDs 1, 3, 11, 13, 22 and Security Event ID 4688) and Linux (`auditd` and `auth.log`) telemetry sources and required fields to eight representative Wazuh detection rules and their MITRE ATT&CK techniques. | PS 1, PS 2 |
+| 2 | To design and build a hybrid monitoring engine on Wazuh, backed by a portable telemetry adapter for cross-SIEM schema compatibility, that combines deterministic telemetry health checks (Modes 1 to 3) with an unsupervised Isolation Forest model (Mode 4 gradual decline) to detect degraded telemetry and automatically pinpoint exact impaired detection rules. | PS 2, PS 3 |
+| 3 | To design and implement a 0 to 100 asset-aware risk-scoring method combining impairment severity, affected rule criticality, asset tier, and persistence, validated empirically against priority rankings from cybersecurity practitioners and supervisors. | PS 4 |
+| 4 | To develop a before-and-after recovery validation module using safe, benign local canary triggers that confirms whether the tested ingestion, parsing, and rule-firing pipeline returns to baseline after remediation and records structured recovery evidence. | PS 5 |
+| 5 | To evaluate the system in an isolated virtualized Wazuh lab across a three-tier benchmark (Baseline 1: native heartbeats + fixed thresholds; Baseline 2: telemetry health checks + seasonal rolling statistics; Proposed: hybrid Isolation Forest) measuring Precision, Recall, F1-score, benign False Positive Rate (≤ 5%), Mean Time to Detect (MTTD), impaired-rule identification rate, risk-ranking alignment (Spearman's rho and Kendall's tau), and canary recovery-evidence pass rate. | PS 1–PS 5 |
 
-ML is a genuine part of the system, not an add-on. It splits cleanly from the rules:
+## Hybrid Detection Architecture Summary
 
-- **Rule-based layer** — catches explicit, known failures (a log source fully stops, a
-  required field is missing, delivery is delayed).
-- **ML layer** — learns each endpoint's *normal* telemetry pattern and flags **gradual
-  or abnormal decline** the fixed rules miss (e.g. events falling 1000 → 500 → 80/hour
-  while the endpoint still reports as online).
-- **Algorithm:** **Isolation Forest** (unsupervised anomaly detection) — suits "this
-  telemetry looks abnormal" with little or no labelled data, and is light to train in a
-  lab. Autoencoder is a possible alternative to note.
-- **How it earns its place:** the evaluation **compares rule-only vs hybrid (rules+ML)**
-  accuracy on controlled scenarios, so ML is included only if it measurably improves
-  detection of blind spots — not "to sound advanced".
-
-> Caveat to keep honest: event count alone is not proof of failure (workload, time of
-> day and device role vary it). Features and baseline windows must be designed carefully
-> and tested against benign variation that should NOT be flagged.
-
----
-
-## Project Objectives (5; each solves a problem statement)
-
-| # | Objective | Solves PS |
-|---|---|---|
-| 1 | To investigate the causes of detection blind spots in SOC environments, including full stoppage, partial field loss, delay, and gradual telemetry decline. | PS 1, PS 3 |
-| 2 | To develop a hybrid system that detects missing and degraded security telemetry using rule-based checks and a machine learning model, and identifies the specific detection rules whose function is impaired. | PS 2, PS 3 |
-| 3 | To design a risk-assessment method that scores each blind spot using the affected rules and the value of the affected asset. | PS 4 |
-| 4 | To develop a validation step that checks, before and after remediation, whether detection capability for the affected rules has actually recovered. | PS 5 |
-| 5 | To evaluate the accuracy and effectiveness of the system against controlled SOC degradation scenarios, comparing rule-only versus hybrid machine-learning performance in a simulated lab. | all |
-
-> Objectives are in plain language. Complexity comes from the system (rule-impairment
-> mapping, ML telemetry-drift detection, risk scoring, before/after validation), not the
-> wording. ML lives in Objective 2 (build) and Objective 5 (prove it beats rules alone).
-
----
+- **Deterministic Telemetry Health Checks (Modes 1 to 3):** Directly catch explicit failures (Mode 1 full stoppage while agent stays active, Mode 2 partial field loss on Windows Security 4688 and Linux `auditd`, Mode 3 ingestion delivery lag).
+- **Unsupervised Isolation Forest Layer (Mode 4):** Trained chronologically on normal diurnal baselines using five volume and composition features (`log1p(count)`, `ratio_to_slot_median`, `ewma_drop_ratio`, `slope_6w`, `event_id_entropy`) to flag gradual or time-dependent telemetry decline while keeping benign False Positive Rate ≤ 5%.
+- **Portable Telemetry Adapter:** Lightweight local Python normalizer (~50 lines per adapter) translating live Wazuh telemetry and unit-tested offline Splunk/Elastic JSON exports into one canonical schema so core detection logic remains SIEM-agnostic.
 
 ## Potential Target Audience
 
-- **SOC analysts and SOC managers** — who need to trust that "green" means truly monitored.
-- **Detection engineers** — who build and maintain detection rules and need to know when a rule has gone blind.
-- **Blue teams / internal security teams** in organisations running a SIEM (e.g. Wazuh).
-- **MSSPs (managed security service providers)** — who monitor many clients and must prove coverage.
-- **(Academic)** researchers and students in detection engineering and SOC reliability.
-
----
-
-## Description (for FYPBank's Description box — paste this; ~980 chars)
-
-> This project develops a resilient SOC monitoring system that identifies blind spots in
-> a Security Operations Center, points where security logs are missing or degraded so
-> detection rules silently stop working, even while endpoints appear online. It combines
-> rule-based checks with a machine learning model (Isolation Forest) that learns each
-> endpoint's normal telemetry and flags gradual or abnormal decline the rules miss. The
-> system maps gaps to the specific detection rules they impair, scores the risk using
-> affected rules and asset value, recommends remediation, and validates whether detection
-> recovers afterwards. It is built on an open-source SIEM (Wazuh) in a controlled lab and
-> evaluated against defined degradation scenarios, comparing rule-only versus hybrid ML
-> accuracy. The aim is a system that identifies detection blind spots; its objectives are
-> to investigate their causes, build the hybrid detection system, assess blind-spot risk,
-> validate recovery, and evaluate accuracy. Target users are SOC analysts, detection
-> engineers and blue teams running a SIEM. It aligns with SDG 9 (resilient infrastructure).
-
----
-
-## Old one-line description (superseded by the ML version above)
-
-> This project develops a resilient SOC monitoring system that identifies "blind spots"
-> in a Security Operations Center — points where security logs are missing or degraded
-> so that detection rules silently stop working, even while endpoints appear online. The
-> system detects missing or incomplete telemetry, maps it to the specific detection rules
-> it impairs, scores the risk using affected rules and asset value, recommends
-> remediation, and validates whether detection recovers afterwards. It is built on an
-> open-source SIEM (Wazuh) in a controlled lab and evaluated against defined degradation
-> scenarios. The contribution is the custom impairment-mapping, risk-scoring and
-> validation logic, aligned to SDG 9 (resilient infrastructure).
-
----
-
-## Open items before this is final
-- Pick Title A, B or C (or tweak).
-- Confirm SDG 9 is the right fit (SDG 9 is the natural one; SDG 16 is a weaker fallback).
-- Confirm 4 vs 5 objectives with the supervisor.
-- Supervisor approval + APU duplication check (see originality note).
-- Propose 3–5 supervisor names in FYPBank (admin step, your choice).
+- **SOC Analysts and SOC Managers (Primary):** Require trustworthy visibility into silent telemetry blind spots, impaired detections, and prioritized exposure levels.
+- **Detection Engineers and SIEM Administrators (Primary Technical):** Use rule-dependency mapping, impaired-rule alerts, and benign canary recovery checks to diagnose and verify telemetry repairs.
+- **Internal Blue Teams Using Wazuh or Open-Source SIEMs (Primary Organizational):** Gain a lightweight, zero-cost telemetry assurance system suited for modest hardware.
+- **Managed Security Service Providers (MSSPs) (Prospective Secondary):** Can extend the portable adapter and recovery-verification workflow in future work for multi-client coverage assurance.
+- **Cybersecurity Researchers and Students (Academic):** Can reuse the four-mode blind-spot taxonomy, benign fault scripts, and three-tier empirical benchmark.
